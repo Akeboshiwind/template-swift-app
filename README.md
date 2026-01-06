@@ -148,6 +148,7 @@ Platform-specific code goes in `Apps/<platform>/`.
 
 ## Why Command-Line?
 
+- **Agent Friendly**: Agents can much more easily iterate
 - **Reproducible**: Same commands work everywhere
 - **Scriptable**: Easy CI/CD integration
 - **Fast**: No IDE overhead
