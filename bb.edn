@@ -1,0 +1,157 @@
+{:paths ["."]
+ :tasks
+ {:requires ([babashka.fs :as fs])
+
+  :enter (do
+           (def project "TodoApp")
+           (def derived-data "build")
+           (def bundle-id-prefix "com.example")
+           (def ios-sim "iPhone 17")
+           (def watch-sim "Apple Watch Series 10 (46mm)"))
+
+  ;; === iOS ===
+  ios:build
+  {:doc "Build iOS app for simulator"
+   :task (shell "xcodebuild"
+                "-project" (str project ".xcodeproj")
+                "-scheme" (str project "-iOS")
+                "-sdk" "iphonesimulator"
+                "-configuration" "Debug"
+                "-derivedDataPath" derived-data
+                "-destination" (str "platform=iOS Simulator,name=" ios-sim)
+                "build")}
+
+  ios:run
+  {:doc "Build and run iOS app on simulator"
+   :task (do
+           ;; Boot simulator
+           (try (shell "xcrun" "simctl" "boot" ios-sim)
+                (catch Exception _ nil))
+           (shell "open" "-a" "Simulator")
+           ;; Build
+           (shell "xcodebuild"
+                  "-project" (str project ".xcodeproj")
+                  "-scheme" (str project "-iOS")
+                  "-sdk" "iphonesimulator"
+                  "-configuration" "Debug"
+                  "-derivedDataPath" derived-data
+                  "-destination" (str "platform=iOS Simulator,name=" ios-sim)
+                  "build")
+           ;; Install & launch
+           (let [app (str derived-data "/Build/Products/Debug-iphonesimulator/TodoApp.app")]
+             (shell "xcrun" "simctl" "install" "booted" app)
+             (Thread/sleep 1000)
+             (shell "xcrun" "simctl" "launch" "booted" (str bundle-id-prefix ".TodoApp"))))}
+
+  ;; === macOS ===
+  macos:build
+  {:doc "Build macOS app"
+   :task (shell "xcodebuild"
+                "-project" (str project ".xcodeproj")
+                "-scheme" (str project "-macOS")
+                "-configuration" "Debug"
+                "-derivedDataPath" derived-data
+                "build")}
+
+  macos:run
+  {:doc "Build and run macOS app"
+   :task (do
+           (shell "xcodebuild"
+                  "-project" (str project ".xcodeproj")
+                  "-scheme" (str project "-macOS")
+                  "-configuration" "Debug"
+                  "-derivedDataPath" derived-data
+                  "build")
+           (shell "open" (str derived-data "/Build/Products/Debug/TodoApp.app")))}
+
+  ;; === watchOS ===
+  watch:build
+  {:doc "Build watchOS app for simulator"
+   :task (shell "xcodebuild"
+                "-project" (str project ".xcodeproj")
+                "-scheme" (str project "-watchOS")
+                "-sdk" "watchsimulator"
+                "-configuration" "Debug"
+                "-derivedDataPath" derived-data
+                "-destination" (str "platform=watchOS Simulator,name=" watch-sim)
+                "build")}
+
+  watch:run
+  {:doc "Build and run watchOS app on simulator"
+   :task (do
+           ;; Boot watch simulator
+           (try (shell "xcrun" "simctl" "boot" watch-sim)
+                (catch Exception _ nil))
+           (shell "open" "-a" "Simulator")
+           ;; Build
+           (shell "xcodebuild"
+                  "-project" (str project ".xcodeproj")
+                  "-scheme" (str project "-watchOS")
+                  "-sdk" "watchsimulator"
+                  "-configuration" "Debug"
+                  "-derivedDataPath" derived-data
+                  "-destination" (str "platform=watchOS Simulator,name=" watch-sim)
+                  "build")
+           ;; Install & launch
+           (let [app (str derived-data "/Build/Products/Debug-watchsimulator/TodoApp.app")]
+             (shell "xcrun" "simctl" "install" "booted" app)
+             (Thread/sleep 1000)
+             (shell "xcrun" "simctl" "launch" "booted" (str bundle-id-prefix ".TodoApp.watchOS"))))}
+
+  ;; === Widget ===
+  widget:build
+  {:doc "Build widget extension (included in iOS build)"
+   :task (shell "xcodebuild"
+                "-project" (str project ".xcodeproj")
+                "-scheme" (str project "-iOS")
+                "-sdk" "iphonesimulator"
+                "-configuration" "Debug"
+                "-derivedDataPath" derived-data
+                "-destination" (str "platform=iOS Simulator,name=" ios-sim)
+                "build")}
+
+  ;; === All ===
+  all:build
+  {:doc "Build all platforms"
+   :task (do
+           (println "Building iOS...")
+           (shell "xcodebuild" "-project" (str project ".xcodeproj")
+                  "-scheme" (str project "-iOS") "-sdk" "iphonesimulator"
+                  "-derivedDataPath" derived-data
+                  "-destination" (str "platform=iOS Simulator,name=" ios-sim) "build")
+           (println "Building macOS...")
+           (shell "xcodebuild" "-project" (str project ".xcodeproj")
+                  "-scheme" (str project "-macOS") "-derivedDataPath" derived-data "build")
+           (println "Building watchOS...")
+           (shell "xcodebuild" "-project" (str project ".xcodeproj")
+                  "-scheme" (str project "-watchOS") "-sdk" "watchsimulator"
+                  "-derivedDataPath" derived-data
+                  "-destination" (str "platform=watchOS Simulator,name=" watch-sim) "build")
+           (println "All builds complete!"))}
+
+  ;; === Shared ===
+  clean
+  {:doc "Clean all build artifacts"
+   :task (when (fs/exists? derived-data)
+           (fs/delete-tree derived-data)
+           (println "Cleaned build directory"))}
+
+  devices
+  {:doc "List available simulators"
+   :task (shell "xcrun" "simctl" "list" "devices" "available")}
+
+  shutdown
+  {:doc "Shutdown all simulators"
+   :task (shell "xcrun" "simctl" "shutdown" "all")}
+
+  schemes
+  {:doc "List available schemes"
+   :task (shell "xcodebuild" "-project" (str project ".xcodeproj") "-list")}
+
+  package:build
+  {:doc "Build the TodoCore Swift Package"
+   :task (shell "swift" "build")}
+
+  package:test
+  {:doc "Test the TodoCore Swift Package"
+   :task (shell "swift" "test")}}}
